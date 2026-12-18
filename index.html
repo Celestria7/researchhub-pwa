@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1220" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>ResearchHub — نظام إدارة الدراسة</title>
+  <style>
+    :root {
+      --bg: #0b1220; --panel: #131c31; --panel-2: #192540;
+      --text: #e6edf7; --muted: #9fb0cc; --accent: #3b82f6;
+      --ok: #10b981; --warn: #f59e0b; --danger: #ef4444; --border: #263554;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+      padding: 14px 18px; background: var(--panel); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .brand { font-weight: 700; font-size: 1.05rem; }
+    .sub { color: var(--muted); font-size: 0.82rem; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, input, button {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 12px; font-size: 0.9rem;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.danger { background: rgba(239,68,68,.15); border-color: var(--danger); color: #fca5a5; }
+    main { max-width: 1100px; margin: 18px auto; padding: 0 14px 40px; }
+    .banner {
+      background: rgba(245,158,11,.14); border: 1px solid rgba(245,158,11,.45);
+      color: #fde68a; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 0.9rem;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .kpi { font-size: 1.7rem; font-weight: 800; margin-top: 6px; }
+    .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+    form { display: grid; gap: 10px; }
+    label { font-size: 0.85rem; color: var(--muted); display: grid; gap: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 9px 8px; border-bottom: 1px solid var(--border); text-align: right; }
+    th { color: var(--muted); font-weight: 600; }
+    .tag { padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; display: inline-block; }
+    .tag.ok { background: rgba(16,185,129,.18); color: #6ee7b7; }
+    .tag.warn { background: rgba(245,158,11,.18); color: #fcd34d; }
+    .tag.demo { background: rgba(59,130,246,.18); color: #93c5fd; }
+    .hidden { display: none !important; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="brand">ResearchHub — RH-2026-ABX-01</div>
+      <div class="sub" id="netStatus">المشروع: researchhub-834f7 • الهدف: n = 248 • جاهز للعمل أوفلاين</div>
+    </div>
+    <div class="controls">
+      <button id="installBtn" class="primary hidden">تثبيت التطبيق</button>
+      <label style="flex-direction:row;align-items:center;gap:6px;margin:0">
+        الدور:
+        <select id="roleSelect">
+          <option value="admin">Admin (باحث رئيسي)</option>
+          <option value="ra">RA (جامع بيانات)</option>
+        </select>
+      </label>
+      <button id="exportBtn" class="admin-only">تصدير CSV</button>
+      <button id="resetDemoBtn" class="danger admin-only">تصفير التجريبي</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="banner">
+      السجلات الموسومة بـ <strong>DEMO</strong> مفصولة عن البيانات المعتمدة. تذكير: قواعد الصلاحيات تُضبط في قاعدة البيانات (Firestore) وليس في الواجهة فقط.
+    </div>
+
+    <section class="grid">
+      <div class="card"><div class="sub">إجمالي السجلات</div><div class="kpi" id="kpiTotal">0</div></div>
+      <div class="card"><div class="sub">مكتملة</div><div class="kpi" id="kpiDone">0</div></div>
+      <div class="card"><div class="sub">قيد المراجعة / مسودة</div><div class="kpi" id="kpiPending">0</div></div>
+      <div class="card"><div class="sub">نسبة الهدف (248)</div><div class="kpi" id="kpiPct">0%</div></div>
+    </section>
+
+    <section class="two-col">
+      <div class="card">
+        <h3 style="margin-top:0">إضافة مشارك / استبيان</h3>
+        <form id="entryForm">
+          <label>رمز المشارك (بدون اسم صريح)
+            <input id="codeInput" required placeholder="مثال: OMD-019" />
+          </label>
+          <label>المستشفى
+            <select id="hospitalInput">
+              <option>مستشفى أمدرمان التعليمي</option>
+              <option>مستشفى إبراهيم مالك التعليمي</option>
+            </select>
+          </label>
+          <label>حالة الاستبيان
+            <select id="statusInput">
+              <option value="Completed">مكتمل</option>
+              <option value="Incomplete">غير مكتمل</option>
+            </select>
+          </label>
+          <label>نوع السجل
+            <select id="modeInput">
+              <option value="Real">حقيقي (IRB)</option>
+              <option value="Demo">تجريبي (Demo)</option>
+            </select>
+          </label>
+          <button type="submit" class="primary">حفظ السجل</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <h3 style="margin:0">السجلات</h3>
+          <input id="searchInput" placeholder="بحث بالرمز أو المستشفى..." style="max-width:220px" />
+        </div>
+        <div style="overflow:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>الرمز</th>
+                <th>المستشفى</th>
+                <th>الحالة</th>
+                <th>النوع</th>
+                <th class="admin-only">إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="rowsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const TARGET_N = 248;
+    const STORAGE_KEY = 'researchhub_records_v1';
+    const seed = [
+      { id: 1, code: 'OMD-001', hospital: 'مستشفى أمدرمان التعليمي', status: 'Completed', mode: 'Demo', owner: 'ra' },
+      { id: 2, code: 'IBM-002', hospital: 'مستشفى إبراهيم مالك التعليمي', status: 'Incomplete', mode: 'Demo', owner: 'ra' }
+    ];
+    let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || seed;
+    let role = 'admin';
+    const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+
+    function updateNet() {
+      const el = document.getElementById('netStatus');
+      el.textContent = navigator.onLine
+        ? 'المشروع: researchhub-834f7 • الهدف: n = 248 • متصل بالشبكة'
+        : 'المشروع: researchhub-834f7 • الهدف: n = 248 • وضع أوفلاين (الحفظ المحلي نشط)';
+    }
+    window.addEventListener('online', updateNet);
+    window.addEventListener('offline', updateNet);
+    updateNet();
+
+    function applyRoleUI() {
+      const isAdmin = role === 'admin';
+      document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin));
+    }
+
+    function render() {
+      applyRoleUI();
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const visible = records.filter(r => {
+        const roleOk = role === 'admin' || r.owner === 'ra';
+        const match = !q || r.code.toLowerCase().includes(q) || r.hospital.toLowerCase().includes(q);
+        return roleOk && match;
+      });
+      const done = records.filter(r => r.status === 'Completed').length;
+      const pending = records.length - done;
+      document.getElementById('kpiTotal').textContent = records.length;
+      document.getElementById('kpiDone').textContent = done;
+      document.getElementById('kpiPending').textContent = pending;
+      document.getElementById('kpiPct').textContent = ((done / TARGET_N) * 100).toFixed(1) + '%';
+
+      const tbody = document.getElementById('rowsBody');
+      tbody.innerHTML = visible.map(r => `
+        <tr>
+          <td>${r.code}</td>
+          <td>${r.hospital}</td>
+          <td><span class="tag ${r.status === 'Completed' ? 'ok' : 'warn'}">${r.status === 'Completed' ? 'مكتمل' : 'غير مكتمل'}</span></td>
+          <td><span class="tag ${r.mode === 'Demo' ? 'demo' : 'ok'}">${r.mode}</span></td>
+          <td class="admin-only"><button onclick="delRecord(${r.id})" class="danger">حذف</button></td>
+        </tr>
+      `).join('') || '<tr><td colspan="5" style="color:#9fb0cc">لا توجد سجلات مطابقة.</td></tr>';
+      applyRoleUI();
+    }
+
+    window.delRecord = (id) => {
+      if (role !== 'admin') return;
+      records = records.filter(r => r.id !== id);
+      save(); render();
+    };
+
+    document.getElementById('entryForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      records.unshift({
+        id: Date.now(),
+        code: document.getElementById('codeInput').value.trim(),
+        hospital: document.getElementById('hospitalInput').value,
+        status: document.getElementById('statusInput').value,
+        mode: document.getElementById('modeInput').value,
+        owner: 'ra'
+      });
+      save(); render(); e.target.reset();
+    });
+
+    document.getElementById('roleSelect').addEventListener('change', (e) => { role = e.target.value; render(); });
+    document.getElementById('searchInput').addEventListener('input', render);
+
+    document.getElementById('resetDemoBtn').addEventListener('click', () => {
+      if (role !== 'admin') return;
+      records = records.filter(r => r.mode !== 'Demo');
+      save(); render();
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      if (role !== 'admin') return;
+      const csv = ['code,hospital,status,mode', ...records.map(r => `${r.code},"${r.hospital}",${r.status},${r.mode}`)].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'researchhub-export.csv';
+      a.click();
+    });
+
+    let deferredPrompt;
+    const installBtn = document.getElementById('installBtn');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.classList.remove('hidden');
+    });
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.classList.add('hidden');
+    });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    }
+    render();
+  </script>
+</body>
+</html>
