@@ -1,7 +1,7 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
+  <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0b1220" />
   <link rel="manifest" href="./manifest.json" />
@@ -29,12 +29,12 @@
     button { cursor: pointer; font-weight: 600; }
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
     button.danger { background: rgba(239,68,68,.15); border-color: var(--danger); color: #fca5a5; }
-    main { max-width: 1100px; margin: 18px auto; padding: 0 14px 40px; }
+    main { max-width: 1100px; margin: 18px auto; padding: 0 14px; }
     .banner {
       background: rgba(245,158,11,.14); border: 1px solid rgba(245,158,11,.45);
-      color: #fde68a; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 0.9rem;
+      color: #fcd34d; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; font-size: 0.9rem;
     }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 16px; }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
     .kpi { font-size: 1.7rem; font-weight: 800; margin-top: 6px; }
     .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
@@ -44,7 +44,7 @@
     th, td { padding: 9px 8px; border-bottom: 1px solid var(--border); text-align: right; }
     th { color: var(--muted); font-weight: 600; }
     .tag { padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; display: inline-block; }
-    .tag.ok { background: rgba(16,185,129,.18); color: #6ee7b7; }
+    .tag.ok { background: rgba(16,185,129,.16); color: #6ee7b7; }
     .tag.warn { background: rgba(245,158,11,.18); color: #fcd34d; }
     .tag.demo { background: rgba(59,130,246,.18); color: #93c5fd; }
     .hidden { display: none !important; }
@@ -55,7 +55,7 @@
   <header>
     <div>
       <div class="brand">ResearchHub — RH-2026-ABX-01</div>
-      <div class="sub" id="netStatus">المشروع: researchhub-834f7 • الهدف: n = 248 • جاهز للعمل أوفلاين</div>
+      <div class="sub" id="netStatus">المشروع: researchhub-834f7 • الهدف: n = 248 • جاري الاتصال...</div>
     </div>
     <div class="controls">
       <button id="installBtn" class="primary hidden">تثبيت التطبيق</button>
@@ -85,24 +85,28 @@
 
     <section class="two-col">
       <div class="card">
-        <h3 style="margin-top:0">إضافة مشارك / استبيان</h3>
+        <h2 style="margin-top:0">إضافة مشارك / استبيان</h2>
         <form id="entryForm">
-          <label>رمز المشارك (بدون اسم صريح)
+          <label>
+            رمز المشارك (بدون اسم صريح)
             <input id="codeInput" required placeholder="مثال: OMD-019" />
           </label>
-          <label>المستشفى
+          <label>
+            المستشفى
             <select id="hospitalInput">
-              <option>مستشفى أمدرمان التعليمي</option>
+              <option>مستشفى أم درمان التعليمي</option>
               <option>مستشفى إبراهيم مالك التعليمي</option>
             </select>
           </label>
-          <label>حالة الاستبيان
+          <label>
+            حالة الاستبيان
             <select id="statusInput">
               <option value="Completed">مكتمل</option>
               <option value="Incomplete">غير مكتمل</option>
             </select>
           </label>
-          <label>نوع السجل
+          <label>
+            نوع السجل
             <select id="modeInput">
               <option value="Real">حقيقي (IRB)</option>
               <option value="Demo">تجريبي (Demo)</option>
@@ -135,116 +139,180 @@
     </section>
   </main>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc, deleteDoc, doc,
+      onSnapshot, query, orderBy, serverTimestamp, getDocs, where
+    } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
     const TARGET_N = 248;
-    const STORAGE_KEY = 'researchhub_records_v1';
-    const seed = [
-      { id: 1, code: 'OMD-001', hospital: 'مستشفى أمدرمان التعليمي', status: 'Completed', mode: 'Demo', owner: 'ra' },
-      { id: 2, code: 'IBM-002', hospital: 'مستشفى إبراهيم مالك التعليمي', status: 'Incomplete', mode: 'Demo', owner: 'ra' }
-    ];
-    let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || seed;
-    let role = 'admin';
-    const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    const STORAGE_KEY = "researchhub_records_v1";
+
+    const firebaseConfig = {
+      apiKey: "الصقي_apiKey_هنا",
+      authDomain: "researchhub-834f7.firebaseapp.com",
+      projectId: "researchhub-834f7",
+      storageBucket: "researchhub-834f7.firebasestorage.app",
+      messagingSenderId: "335290775800",
+      appId: "1:335290775800:web:6cc5a3a5c395b12864230d",
+      measurementId: "G-32YXQ5DS3G"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const recordsCol = collection(db, "records");
+
+    let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    let role = "admin";
+    let cloudConnected = false;
+
+    const saveLocal = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
 
     function updateNet() {
-      const el = document.getElementById('netStatus');
-      el.textContent = navigator.onLine
-        ? 'المشروع: researchhub-834f7 • الهدف: n = 248 • متصل بالشبكة'
-        : 'المشروع: researchhub-834f7 • الهدف: n = 248 • وضع أوفلاين (الحفظ المحلي نشط)';
+      const el = document.getElementById("netStatus");
+      const net = navigator.onLine ? "متصل بالشبكة" : "وضع أوفلاين";
+      const cloud = cloudConnected ? "سحابة Firestore مفعّلة" : "حفظ محلي مؤقت";
+      el.textContent = `المشروع: researchhub-834f7 • الهدف: n = ${TARGET_N} • ${net} • ${cloud}`;
     }
-    window.addEventListener('online', updateNet);
-    window.addEventListener('offline', updateNet);
+
+    window.addEventListener("online", updateNet);
+    window.addEventListener("offline", updateNet);
     updateNet();
 
     function applyRoleUI() {
-      const isAdmin = role === 'admin';
-      document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin));
+      const isAdmin = role === "admin";
+      document.querySelectorAll(".admin-only").forEach(el => el.classList.toggle("hidden", !isAdmin));
     }
 
     function render() {
       applyRoleUI();
-      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
       const visible = records.filter(r => {
-        const roleOk = role === 'admin' || r.owner === 'ra';
-        const match = !q || r.code.toLowerCase().includes(q) || r.hospital.toLowerCase().includes(q);
+        const roleOk = role === "admin" || r.owner === "ra";
+        const match = !q || (r.code || "").toLowerCase().includes(q) || (r.hospital || "").toLowerCase().includes(q);
         return roleOk && match;
       });
-      const done = records.filter(r => r.status === 'Completed').length;
-      const pending = records.length - done;
-      document.getElementById('kpiTotal').textContent = records.length;
-      document.getElementById('kpiDone').textContent = done;
-      document.getElementById('kpiPending').textContent = pending;
-      document.getElementById('kpiPct').textContent = ((done / TARGET_N) * 100).toFixed(1) + '%';
 
-      const tbody = document.getElementById('rowsBody');
+      const done = records.filter(r => r.status === "Completed").length;
+      const pending = records.length - done;
+      document.getElementById("kpiTotal").textContent = records.length;
+      document.getElementById("kpiDone").textContent = done;
+      document.getElementById("kpiPending").textContent = pending;
+      document.getElementById("kpiPct").textContent = ((done / TARGET_N) * 100).toFixed(1) + "%";
+
+      const tbody = document.getElementById("rowsBody");
       tbody.innerHTML = visible.map(r => `
         <tr>
           <td>${r.code}</td>
           <td>${r.hospital}</td>
-          <td><span class="tag ${r.status === 'Completed' ? 'ok' : 'warn'}">${r.status === 'Completed' ? 'مكتمل' : 'غير مكتمل'}</span></td>
-          <td><span class="tag ${r.mode === 'Demo' ? 'demo' : 'ok'}">${r.mode}</span></td>
-          <td class="admin-only"><button onclick="delRecord(${r.id})" class="danger">حذف</button></td>
+          <td><span class="tag ${r.status === "Completed" ? "ok" : "warn"}">${r.status === "Completed" ? "مكتمل" : "غير مكتمل"}</span></td>
+          <td><span class="tag ${r.mode === "Demo" ? "demo" : "ok"}">${r.mode}</span></td>
+          <td class="admin-only"><button onclick="delRecord('${r.id}')" class="danger">حذف</button></td>
         </tr>
-      `).join('') || '<tr><td colspan="5" style="color:#9fb0cc">لا توجد سجلات مطابقة.</td></tr>';
+      `).join("") || `<tr><td colspan="5" style="color:#9fb0cc">لا توجد سجلات مطابقة.</td></tr>`;
       applyRoleUI();
     }
 
-    window.delRecord = (id) => {
-      if (role !== 'admin') return;
-      records = records.filter(r => r.id !== id);
-      save(); render();
+    window.delRecord = async (id) => {
+      if (role !== "admin") return;
+      records = records.filter(r => String(r.id) !== String(id));
+      saveLocal();
+      render();
+      try {
+        if (id && !String(id).startsWith("local-")) {
+          await deleteDoc(doc(db, "records", String(id)));
+        }
+      } catch (e) {
+        console.warn("تعذر الحذف من السحابة:", e);
+      }
     };
 
-    document.getElementById('entryForm').addEventListener('submit', (e) => {
+    document.getElementById("entryForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      records.unshift({
-        id: Date.now(),
-        code: document.getElementById('codeInput').value.trim(),
-        hospital: document.getElementById('hospitalInput').value,
-        status: document.getElementById('statusInput').value,
-        mode: document.getElementById('modeInput').value,
-        owner: 'ra'
-      });
-      save(); render(); e.target.reset();
+      const newRecord = {
+        code: document.getElementById("codeInput").value.trim(),
+        hospital: document.getElementById("hospitalInput").value,
+        status: document.getElementById("statusInput").value,
+        mode: document.getElementById("modeInput").value,
+        owner: "ra",
+        createdAt: serverTimestamp()
+      };
+
+      const localId = "local-" + Date.now();
+      records.unshift({ id: localId, ...newRecord });
+      saveLocal();
+      render();
+      e.target.reset();
+
+      try {
+        await addDoc(recordsCol, newRecord);
+      } catch (err) {
+        alert("تم الحفظ محلياً، لكن السحابة رفضت الحفظ (تحققي من Rules في Firestore أو apiKey).");
+      }
     });
 
-    document.getElementById('roleSelect').addEventListener('change', (e) => { role = e.target.value; render(); });
-    document.getElementById('searchInput').addEventListener('input', render);
+    document.getElementById("roleSelect").addEventListener("change", (e) => {
+      role = e.target.value;
+      render();
+    });
+    document.getElementById("searchInput").addEventListener("input", render);
 
-    document.getElementById('resetDemoBtn').addEventListener('click', () => {
-      if (role !== 'admin') return;
-      records = records.filter(r => r.mode !== 'Demo');
-      save(); render();
+    document.getElementById("resetDemoBtn").addEventListener("click", async () => {
+      if (role !== "admin") return;
+      records = records.filter(r => r.mode !== "Demo");
+      saveLocal();
+      render();
+      try {
+        const snap = await getDocs(query(recordsCol, where("mode", "==", "Demo")));
+        await Promise.all(snap.docs.map(d => deleteDoc(d.ref)));
+      } catch (err) {
+        console.warn("تعذر حذف التجريبي من السحابة:", err);
+      }
     });
 
-    document.getElementById('exportBtn').addEventListener('click', () => {
-      if (role !== 'admin') return;
-      const csv = ['code,hospital,status,mode', ...records.map(r => `${r.code},"${r.hospital}",${r.status},${r.mode}`)].join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const a = document.createElement('a');
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      if (role !== "admin") return;
+      const csv = ["code,hospital,status,mode", ...records.map(r => `${r.code},${r.hospital},${r.status},${r.mode}`)].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = 'researchhub-export.csv';
+      a.download = "researchhub-export.csv";
       a.click();
     });
 
+    onSnapshot(query(recordsCol, orderBy("createdAt", "desc")), (snapshot) => {
+      cloudConnected = true;
+      updateNet();
+      records = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      saveLocal();
+      render();
+    }, (err) => {
+      cloudConnected = false;
+      updateNet();
+      console.warn("قراءة Firestore متوقفة:", err);
+      render();
+    });
+
     let deferredPrompt;
-    const installBtn = document.getElementById('installBtn');
-    window.addEventListener('beforeinstallprompt', (e) => {
+    const installBtn = document.getElementById("installBtn");
+    window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       deferredPrompt = e;
-      installBtn.classList.remove('hidden');
+      installBtn.classList.remove("hidden");
     });
-    installBtn.addEventListener('click', async () => {
+    installBtn.addEventListener("click", async () => {
       if (!deferredPrompt) return;
       deferredPrompt.prompt();
       await deferredPrompt.userChoice;
       deferredPrompt = null;
-      installBtn.classList.add('hidden');
+      installBtn.classList.add("hidden");
     });
 
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
     }
+
     render();
   </script>
 </body>
